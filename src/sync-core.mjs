@@ -33,34 +33,101 @@ function sanitizePlatform(value) {
 
 class TooLarge extends Error {}
 
+function toBytes(chunk) {
+  if (chunk instanceof Uint8Array) return chunk;
+  if (chunk instanceof ArrayBuffer) return new Uint8Array(chunk);
+  if (ArrayBuffer.isView(chunk)) return new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength);
+  if (typeof chunk === "string") return Buffer.from(chunk, "utf8");
+  throw new Error("Unsupported body chunk");
+}
+
+async function* iterRequestBytes(request) {
+  const body = request.body;
+  if (body instanceof Uint8Array || body instanceof ArrayBuffer || ArrayBuffer.isView(body) || typeof body === "string") {
+    const bytes = toBytes(body);
+    if (bytes.byteLength > 0) yield bytes;
+    return;
+  }
+  if (body && typeof body.getReader === "function") {
+    const reader = body.getReader();
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value != null) {
+          const bytes = toBytes(value);
+          if (bytes.byteLength > 0) yield bytes;
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    return;
+  }
+  if (body && typeof body[Symbol.asyncIterator] === "function") {
+    for await (const chunk of body) {
+      if (chunk != null) {
+        const bytes = toBytes(chunk);
+        if (bytes.byteLength > 0) yield bytes;
+      }
+    }
+    return;
+  }
+  if (typeof request.arrayBuffer === "function") {
+    const buf = await request.arrayBuffer();
+    if (buf && buf.byteLength > 0) yield new Uint8Array(buf);
+    return;
+  }
+  if (typeof request.text === "function") {
+    const txt = await request.text();
+    if (txt) yield Buffer.from(txt, "utf8");
+  }
+}
+
 async function readBody(request, optional) {
   const encoding = request.headers.get("content-encoding")?.trim().toLowerCase();
   if (encoding && !["gzip", "identity"].includes(encoding)) throw new Error();
   if (Number(request.headers.get("content-length")) > MAX_PAYLOAD_BYTES) throw new TooLarge();
 
   let raw = 0;
-  async function* source() {
-    for await (const chunk of request.body ?? []) {
-      raw += chunk.byteLength;
-      if (raw > MAX_PAYLOAD_BYTES) throw new TooLarge();
-      yield chunk;
-    }
+  const rawChunks = [];
+  for await (const chunk of iterRequestBytes(request)) {
+    raw += chunk.byteLength;
+    if (raw > MAX_PAYLOAD_BYTES) throw new TooLarge();
+    rawChunks.push(chunk);
+  }
+  if (!raw) {
+    if (optional) return {};
+    throw new Error();
   }
 
-  let size = 0;
-  const chunks = [];
-  async function collect(stream) {
-    for await (const chunk of stream) {
-      size += chunk.byteLength;
-      if (size > MAX_PAYLOAD_BYTES) throw new TooLarge();
-      chunks.push(chunk);
+  let plainBuffer;
+  if (encoding === "gzip") {
+    const rawBuffer = Buffer.concat(rawChunks);
+    if (rawBuffer.byteLength >= 2 && rawBuffer[0] === 0x1f && rawBuffer[1] === 0x8b) {
+      let size = 0;
+      const out = [];
+      async function* single() {
+        yield rawBuffer;
+      }
+      async function collect(stream) {
+        for await (const chunk of stream) {
+          size += chunk.byteLength;
+          if (size > MAX_PAYLOAD_BYTES) throw new TooLarge();
+          out.push(chunk);
+        }
+      }
+      await pipeline(single, createGunzip(), collect);
+      plainBuffer = Buffer.concat(out);
+    } else {
+      // Some reverse proxies (e.g. edge gateways) transparently gunzip while keeping the header.
+      plainBuffer = rawBuffer;
     }
+  } else {
+    plainBuffer = Buffer.concat(rawChunks);
   }
 
-  if (encoding === "gzip") await pipeline(source, createGunzip(), collect);
-  else await collect(source());
-  if (!size && optional) return {};
-  const body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
+  const body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(plainBuffer));
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error();
   return body;
 }

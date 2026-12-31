@@ -141,6 +141,34 @@ test("gzip PUT stores decoded JSON", async () => {
   assert.deepEqual(await check(api.get()), { meta, snapshot: first });
 });
 
+test("supports Buffer, string, and arrayBuffer-only request bodies", async () => {
+  const payload = JSON.stringify({ baseRevision: 0, snapshot: first });
+  const baseHeaders = new Headers({
+    Authorization: "Bearer " + code,
+    "Content-Type": "application/json",
+  });
+  for (const fakeReq of [
+    { method: "PUT", url: "https://sync.test/api/v1/sync/snapshot", headers: baseHeaders, body: Buffer.from(payload) },
+    { method: "PUT", url: "https://sync.test/api/v1/sync/snapshot", headers: baseHeaders, body: payload },
+    {
+      method: "PUT",
+      url: "https://sync.test/api/v1/sync/snapshot",
+      headers: baseHeaders,
+      body: null,
+      async arrayBuffer() {
+        const buf = Buffer.from(payload);
+        return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+      },
+    },
+  ]) {
+    const store = createMemoryBlobAdapter();
+    const res = await handleSyncRequest(fakeReq, { store, env: {} });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.meta.revision, 1);
+  }
+});
+
 test("limit applies to raw bytes and inflated JSON, inclusive at 5 MiB", async () => {
   const api = client();
   assert.equal(MAX_PAYLOAD_BYTES, 5 * 1024 * 1024);
