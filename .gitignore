@@ -1,4 +1,5 @@
 ﻿node_modules/
 .edgeone/
 .env
+.env.*
 .DS_Store
