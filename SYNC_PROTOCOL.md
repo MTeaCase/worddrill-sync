@@ -2,6 +2,8 @@
 
 本协议供 **WordDrill Android 客户端** 与 **WordDrill Web 客户端** 共同遵循，后端托管于腾讯云 **EdgeOne Makers**（Node Functions + Blob 强一致存储）。
 
+- **线上正式服务地址**：`https://wdsync.mteacase.dpdns.org`
+
 ---
 
 ## 1. 身份与同步码规范
@@ -25,7 +27,7 @@
 | :--- | :--- | :--- |
 | `Authorization` | 业务接口必填 | `Bearer WD-XXXX-XXXX-XXXX-XXXX-XXXX` |
 | `Content-Type` | `PUT`/`POST` | `application/json; charset=utf-8` |
-| `Content-Encoding` | 可选 | `gzip` 或 `identity`（推荐 `PUT` 启用 gzip） |
+| `Content-Encoding` | 可选 | EdgeOne Makers 线上请使用明文 UTF-8 JSON（不要对请求体使用 `gzip` 压缩；本地 Node 服务支持 `gzip`/`identity`） |
 | `X-WordDrill-Client` | 建议 | `android` 或 `web` |
 | `X-WordDrill-Device` | 可选 | 设备名称，最多保留 64 字符 |
 
@@ -98,7 +100,7 @@
   }
 }
 ```
-- **成功 (`200 OK`)**：写入前自动把旧 `latest.json` 轮转为 `prev.json`，版本号 `revision + 1`，返回 `{ "ok": true, "meta": { ... } }`。
+- **成功 (`200 OK`)**：先写入不可变快照 `revs/rev-<N+1>.json`，再更新 `meta.json` 将原版本指针留存为上一版历史备份，版本号 `revision + 1`，返回 `{ "ok": true, "meta": { ... } }`。
 - **并发冲突 (`409 REVISION_CONFLICT`)**：当 `force != true` 且 `baseRevision !== currentRevision` 时返回：
   ```json
   {
@@ -110,7 +112,7 @@
   ```
 
 ### 3.5 `POST /api/v1/sync/rollback`
-回滚到最近 1 份历史快照 `prev.json`（并将当前 `latest.json` 交换至 `prev.json`，支持反悔回滚）。
+回滚到最近 1 份历史快照（并将当前版本指针互换为新的上一版历史备份，支持反悔回滚）。
 - 可选请求体：`{ "expectedRevision": 5 }`
 - `404 NO_PREVIOUS_SNAPSHOT`：暂无历史版本。
 - `409 REVISION_CONFLICT`：云端版本已变化。
