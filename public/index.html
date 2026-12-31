@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WordDrill Cloud Sync Service</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f2f6fa; color: #162b40; font: 1rem/1.5 system-ui }
+  main { width: min(80vw, 30rem); padding: 2rem; background: white; border: 1px solid #dae2ea; border-radius: 1rem }
+  h1 { font-size: 1.55rem; margin: 0 0 1rem }
+  button { background: #09695f; color: white; border: none; border-radius: .5rem; padding: .65rem 1rem; font: inherit; cursor: pointer }
+  output { display: block; margin-top: 1rem }
+</style>
+<main>
+  <h1>WordDrill Cloud Sync Service</h1>
+  <button type="button">Check health</button>
+  <output aria-live="polite">Ready to check</output>
+</main>
+<script>
+  const button = document.querySelector("button");
+  const statusText = document.querySelector("output");
+  button.onclick = async () => {
+    button.disabled = true;
+    statusText.textContent = "Checking…";
+    try {
+      const response = await fetch("/api/v1/health", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error();
+      statusText.textContent = "Online · API v" + data.version + " · " + data.storage +
+        " · " + new Date(data.timestamp).toLocaleString();
+    } catch {
+      statusText.textContent = "Health check failed. Please try again.";
+    } finally {
+      button.disabled = false;
+    }
+  };
+</script>
+</html>
