@@ -3,6 +3,7 @@
 本协议供 **WordDrill Android 客户端** 与 **WordDrill Web 客户端** 共同遵循，后端托管于腾讯云 **EdgeOne Makers**（Node Functions + Blob 强一致存储）。
 
 - **线上正式服务地址**：`https://wdsync.mteacase.dpdns.org`
+- **Web 端完整接入指南（含 TypeScript SDK 与联调脚本）**：见 [`WEB_INTEGRATION.md`](./WEB_INTEGRATION.md)
 
 ---
 
@@ -132,9 +133,9 @@
   - `dailyGoal` (Int), `newQuota` (Int), `reviewQuota` (Int), `mistakeQuota` (Int)
   - `examName` (String), `examDate` (Long)
   - `accent` (`"US"` | `"UK"`), `selfRatingEnabled` (Boolean), `varyDistractors` (Boolean), `revealOptionMeanings` (Boolean)
-  - `themeMode` (`"SYSTEM"` | `"LIGHT"` | `"DARK"`), `colorPalette` (Enum name)
-  - `knownBehavior` (`"ENTER_REVIEW"` | `"MARK_KNOWN"`), `practiceOrder` (`"SHUFFLE"` | `"A_TO_Z"` | `"Z_TO_A"`)
-  - `featuredModes` (String[]), `keepMistakesPermanently` (Boolean)
+  - `themeMode` (`"SYSTEM"` | `"LIGHT"` | `"DARK"`), `colorPalette` (`"INDIGO_MIST"` | `"AZURE_SKY"` | `"FOREST_JADE"` | `"CORAL_SUNSET"` | `"VIOLET_AURORA"`)
+  - `knownBehavior` (`"ENTER_REVIEW"` | `"FLASHCARD_DIRECT_MASTER"` | `"ALL_DIRECT_MASTER"`), `practiceOrder` (`"SHUFFLE"` | `"BOOK"` | `"ALPHABET"`)
+  - `featuredModes` (`PracticeMode[]`，可选值：`FLASHCARD` / `CONFUSABLE` / `PHRASE_DISTINCTION` / `COLLOCATION` / `PHRASE_FLASHCARD` / `RARE_MEANING` / `EN_ZH` / `ZH_EN` / `ZH_EN_SPELL` / `LISTEN_SPELL` / `LISTEN_ZH` / `EX_SPELL` / `FORM` / `MIXED`), `keepMistakesPermanently` (Boolean)
 
 ---
 

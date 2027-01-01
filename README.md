@@ -20,8 +20,15 @@ worddrill-sync/
 │       └── rollback.js                  # POST /api/v1/sync/rollback
 ├── scripts/dev-server.mjs               # 本地内存调试服务器
 ├── test/sync-core.test.mjs              # Node 原生单元测试
-└── SYNC_PROTOCOL.md                     # Android & Web 完整联调协议
+├── SYNC_PROTOCOL.md                     # Android & Web 完整联调协议
+└── WEB_INTEGRATION.md                   # Web 端云同步接入指南（含 TS SDK 与自测脚本）
 ```
+
+## 文档导航
+
+- 线上正式服务地址：`https://wdsync.mteacase.dpdns.org`
+- 协议规范：[`SYNC_PROTOCOL.md`](./SYNC_PROTOCOL.md)
+- Web 端接入指南：[`WEB_INTEGRATION.md`](./WEB_INTEGRATION.md)
 
 ## 本地开发与测试
 
